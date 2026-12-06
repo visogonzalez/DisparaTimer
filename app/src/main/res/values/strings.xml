@@ -30,7 +30,7 @@
     <string name="manual">MANU</string>
     <string name="single">SINGLE</string>
     <string name="noconnect">NO CONNECTION</string>
-    <string name="noconnect_text">NO WIFI CONNECTION DETECTED. PLEASE CONNECT TO DISPARATIMER NETWORK.</string>
+    <string name="noconnect_text">NOT CONNECTED TO DISPARATIMER. PLEASE ENABLE YOUR DEVICE WIFI AND CONNECT TO DISPARTIMER, OR JUST ENABLE BLUETOOH (AUTOMATIC CONNECTION).</string>
     <string name="noconnect_bu" translatable="false">OK</string>
 
     <string-array name="stops">

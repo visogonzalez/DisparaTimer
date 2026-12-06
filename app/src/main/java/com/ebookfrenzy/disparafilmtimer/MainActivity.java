@@ -1,17 +1,23 @@
 package com.ebookfrenzy.disparafilmtimer;
 
+import android.Manifest;
 import android.annotation.SuppressLint;
 import android.app.AlertDialog;
 import android.content.Context;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.Rect;
+import android.location.LocationManager;
 import android.media.AudioManager;
 import android.media.ToneGenerator;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.RouteInfo;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.CountDownTimer;
@@ -22,6 +28,8 @@ import android.util.DisplayMetrics;
 import android.util.TypedValue;
 import android.view.MotionEvent;
 
+import android.widget.Toast;
+
 import java.math.BigDecimal;
 import java.math.RoundingMode;
 
@@ -30,11 +38,18 @@ import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.io.IOException;
 import java.nio.channels.DatagramChannel;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 
 import androidx.activity.EdgeToEdge;
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
+import androidx.annotation.NonNull;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.app.ActivityCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -53,6 +68,8 @@ public class MainActivity extends AppCompatActivity {
     private ActivityMainBinding binding;
     public long time0;
     public long timei;
+    public String ssid;
+    public String btname;
     public int numstr = 1;
     int[] stopsi = {1, 2, 3, 4, 6, 8};
     int paso = 4;
@@ -68,10 +85,29 @@ public class MainActivity extends AppCompatActivity {
 
     public Boolean Focus = false;
 
+    private static final int PERMISSION_REQUEST_CODE = 100;
+    private BlePicoManager bleManager;
+
+    private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback networkCallback;
+
+    // Pedimos ambos permisos de ubicación para asegurar "Ubicación precisa" en Android 12+
+    private final ActivityResultLauncher<String[]> requestPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), result -> {
+                Boolean fineLocationGranted = result.getOrDefault(Manifest.permission.ACCESS_FINE_LOCATION, false);
+                if (Boolean.TRUE.equals(fineLocationGranted)) {
+                    iniciarLecturaWifi();
+                } else {
+                    Toast.makeText(this, "Se requiere Ubicación Precisa para leer el SSID", Toast.LENGTH_LONG).show();
+                }
+            });
+
+
     @SuppressLint("ClickableViewAccessibility")
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
 
         // Full screen without navigation buttons
         StrictMode.ThreadPolicy policy = new StrictMode.ThreadPolicy.Builder().permitAll().build();
@@ -116,6 +152,27 @@ public class MainActivity extends AppCompatActivity {
 
         // Hide system bars
         windowInsetsController.hide(WindowInsetsCompat.Type.systemBars());
+
+        bleManager = new BlePicoManager(this, new BlePicoManager.BleCallback() {
+
+            @Override
+            public void onDisconnected() {
+                // Aunque no hagas nada aquí
+            }
+            @Override
+            public void onReadyToSend() {
+                // Este bloque se ejecuta automáticamente al conectar y descubrir el servicio RX
+                //bleManager.sendMessage("HOLA_PICO\n");
+                btname= bleManager.getConnectedDeviceName();
+                runOnUiThread(() ->
+                        Toast.makeText(MainActivity.this, "Conectado a " + btname, Toast.LENGTH_SHORT).show()
+                );
+            }
+        });
+
+        checkPermissionsAndConnect();
+        connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+
 
         binding.st1Par.setOnLongClickListener(v -> parTimer(1));
         binding.st2Par.setOnLongClickListener(v -> parTimer(2));
@@ -294,7 +351,7 @@ public class MainActivity extends AppCompatActivity {
             }
         });
 
-       boolean conect = connected(context);
+           // boolean conect = connected(context);
 
         binding.main.setOnTouchListener((v, m) -> {
                     handleTouch(m);
@@ -555,7 +612,8 @@ public class MainActivity extends AppCompatActivity {
             DatagramSocket socket = channel.socket();
             InetAddress addr = IP();
             DatagramPacket packet = new DatagramPacket(msg, msg.length, addr, port);
-            socket.send(packet);
+            if (ssid != null && ssid.toLowerCase().contains("dispara"))  socket.send(packet);
+            else bleManager.sendMessage("b");
             socket.close();
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -1136,15 +1194,168 @@ public class MainActivity extends AppCompatActivity {
     }
 
     boolean connected(Context context) {
-        AlertDialog.Builder sinconexion = new AlertDialog.Builder(context,R.style.MyDialog);
+        boolean resp = false;
+        AlertDialog.Builder sinconexion = new AlertDialog.Builder(context, R.style.MyDialog);
         sinconexion.setTitle(R.string.noconnect);
         sinconexion.setMessage(R.string.noconnect_text);
-        sinconexion.setNeutralButton(R.string.noconnect_bu, (dialog, id) -> {});
-        ConnectivityManager cm = (ConnectivityManager) context.getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network activeNetwork = cm.getActiveNetwork();
-        NetworkCapabilities capabilities = cm.getNetworkCapabilities(activeNetwork);
-        boolean con = capabilities != null && capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI);
-        if (!con) sinconexion.show();
-        return con;
+        sinconexion.setNeutralButton(R.string.noconnect_bu, (dialog, id) -> {
+        });
+
+        if (ssid == null && btname == null) {
+            sinconexion.show();
+            resp = false;
+        }
+        else if (ssid == null && !btname.toLowerCase().contains("dispara")){
+            sinconexion.show();
+            resp = false;
+        }
+        else if (ssid == null && btname.toLowerCase().contains("dispara")) resp = true;
+
+        else if (!ssid.toLowerCase().contains("dispara") && btname==null){
+            sinconexion.show();
+            resp = false;
+        }
+        else if (ssid.toLowerCase().contains("dispara") && btname==null) resp = true;
+
+        else if (!ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")){
+            sinconexion.show();
+            resp = false;
+        }
+        else if (!ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) resp = true;
+
+        else if (ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")) resp = true;
+
+        else if (ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) resp = true;
+
+        return resp;
+    }
+    private void checkPermissionsAndConnect() {
+        List<String> permissionsNeeded = new ArrayList<>();
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            // Android 12+
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_SCAN) != PackageManager.PERMISSION_GRANTED) {
+                permissionsNeeded.add(Manifest.permission.BLUETOOTH_SCAN);
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                permissionsNeeded.add(Manifest.permission.BLUETOOTH_CONNECT);
+            }
+        } else {
+            // Android 11 o inferior
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
+                permissionsNeeded.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+        }
+
+        if (!permissionsNeeded.isEmpty()) {
+            ActivityCompat.requestPermissions(this, permissionsNeeded.toArray(new String[0]), PERMISSION_REQUEST_CODE);
+        } else {
+            // Permisos ya concedidos: conectar inmediatamente
+            bleManager.startAutoConnect();
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode, @NonNull String[] permissions, @NonNull int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+        if (requestCode == PERMISSION_REQUEST_CODE) {
+            boolean allGranted = true;
+            for (int result : grantResults) {
+                if (result != PackageManager.PERMISSION_GRANTED) {
+                    allGranted = false;
+                    break;
+                }
+            }
+            if (allGranted) {
+                bleManager.startAutoConnect();
+            } else {
+                Toast.makeText(this, "Se requieren permisos Bluetooth para conectar", Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        // Liberar conexión y detener escaneo al cerrar la app
+        if (bleManager != null) {
+            bleManager.close();
+        }
+    }
+    @Override
+    protected void onResume() {
+        super.onResume();
+        verificarPermisos();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        if (connectivityManager != null && networkCallback != null) {
+            connectivityManager.unregisterNetworkCallback(networkCallback);
+            networkCallback = null;
+        }
+    }
+
+    private void verificarPermisos() {
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
+                == PackageManager.PERMISSION_GRANTED) {
+            iniciarLecturaWifi();
+        } else {
+            requestPermissionLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    private void iniciarLecturaWifi() {
+        LocationManager lm = (LocationManager) getSystemService(Context.LOCATION_SERVICE);
+        boolean gpsActivo = lm != null && (lm.isProviderEnabled(LocationManager.GPS_PROVIDER)
+                || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER));
+
+        if (!gpsActivo) {
+            Toast.makeText(this, "Enciende el GPS / Ubicación del teléfono", Toast.LENGTH_LONG).show();
+            return;
+        }
+
+        // Android 12 (API 31) o superior: usar NetworkCallback con FLAG_INCLUDE_LOCATION_INFO
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            NetworkRequest request = new NetworkRequest.Builder()
+                    .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                    .build();
+
+            networkCallback = new ConnectivityManager.NetworkCallback(
+                    ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
+                @Override
+                public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities caps) {
+                    if (caps.getTransportInfo() instanceof WifiInfo) {
+                        WifiInfo wifiInfo = (WifiInfo) caps.getTransportInfo();
+                        ssid = limpiarSsid(wifiInfo.getSSID());
+                        //AlertDialog.Builder sinconexion = new AlertDialog.Builder(context,R.style.MyDialog);
+                        //sinconexion.setTitle(R.string.noconnect);
+                        //sinconexion.setMessage(ssid);
+                        //sinconexion.setNeutralButton(R.string.noconnect_bu, (dialog, id) -> {});
+                        //runOnUiThread(() -> sinconexion.show());
+                    }
+                }
+            };
+            connectivityManager.registerNetworkCallback(request, networkCallback);
+        } else {
+            // Android 11 o inferior
+            WifiManager wifiManager = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            if (wifiManager != null) {
+                ssid = limpiarSsid(wifiManager.getConnectionInfo().getSSID());
+                //Toast.makeText(this, "Conectado a: " + ssid, Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+
+    private String limpiarSsid(String ssid) {
+        if (ssid == null || ssid.equals("<unknown ssid>")) return "Desconocido (revisa permisos)";
+        if (ssid.startsWith("\"") && ssid.endsWith("\"") && ssid.length() > 1) {
+            return ssid.substring(1, ssid.length() - 1);
+        }
+        return ssid;
     }
 }

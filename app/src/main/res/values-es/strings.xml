@@ -21,5 +21,5 @@
     <string name="single">UNICA</string>
     <string name="memo">MEMO</string>
     <string name="noconnect">SIN CONEXION</string>
-    <string name="noconnect_text">NO SE DETECTA CONEXIÓN WIFI. CONECTESE POR FAVOR A LA RED DISPARATIMER.</string>
+    <string name="noconnect_text">NO CONETADO A DISPARATIMER. ACTIVA LA WIFI DE TU DISPOSITICO Y CONÉCTATE AL DISPARATIMER, O ACTIVA EL BLUETOOH (CONEXIÓN AUTOMÁTICA).</string>
 </resources>
