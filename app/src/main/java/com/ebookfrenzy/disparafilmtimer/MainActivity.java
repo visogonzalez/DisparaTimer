@@ -165,7 +165,7 @@ public class MainActivity extends AppCompatActivity {
                 //bleManager.sendMessage("HOLA_PICO\n");
                 btname= bleManager.getConnectedDeviceName();
                 runOnUiThread(() ->
-                        Toast.makeText(MainActivity.this, "Conectado a " + btname, Toast.LENGTH_SHORT).show()
+                        Toast.makeText(MainActivity.this, "Conectado a " + btname + " via BT" , Toast.LENGTH_SHORT).show()
                 );
             }
         });
