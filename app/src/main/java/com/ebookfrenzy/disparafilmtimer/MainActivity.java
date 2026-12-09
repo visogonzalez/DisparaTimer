@@ -89,6 +89,7 @@ public class MainActivity extends AppCompatActivity {
     private BlePicoManager bleManager;
 
     private ConnectivityManager connectivityManager;
+    private ConnectivityManager.NetworkCallback wifiCallback;
     private ConnectivityManager.NetworkCallback networkCallback;
 
     // Pedimos ambos permisos de ubicación para asegurar "Ubicación precisa" en Android 12+
@@ -157,21 +158,60 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onDisconnected() {
-                // Aunque no hagas nada aquí
+
+                runOnUiThread(() ->{
+                    Toast.makeText(MainActivity.this, "Desconectado de DisparaTimer via Bluetooth" , Toast.LENGTH_SHORT).show();
+                    //boolean conect = connected(context);
+                    binding.bt.setBackgroundColor(Color.TRANSPARENT);
+                    btname=null;
+                });
+
             }
             @Override
             public void onReadyToSend() {
                 // Este bloque se ejecuta automáticamente al conectar y descubrir el servicio RX
                 //bleManager.sendMessage("HOLA_PICO\n");
                 btname= bleManager.getConnectedDeviceName();
-                runOnUiThread(() ->
-                        Toast.makeText(MainActivity.this, "Conectado a " + btname + " via BT" , Toast.LENGTH_SHORT).show()
-                );
+
+
+                runOnUiThread(() ->{
+                        Toast.makeText(MainActivity.this, "Conectado a DisparaTimer via Bluetooth" , Toast.LENGTH_SHORT).show();
+                        //boolean conect = connected(context);
+                        binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
+            });
             }
         });
 
         checkPermissionsAndConnect();
         connectivityManager = (ConnectivityManager) getSystemService(Context.CONNECTIVITY_SERVICE);
+        NetworkRequest wifiRequest = new NetworkRequest.Builder()
+                .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
+                .build();
+
+        wifiCallback = new ConnectivityManager.NetworkCallback() {
+            @Override
+            public void onAvailable(@NonNull Network network) {
+                runOnUiThread(() ->
+                        iniciarLecturaWifi()
+                );
+            }
+
+            @Override
+            public void onLost(@NonNull Network network) {
+                runOnUiThread(() -> {
+                    if(ssid.toLowerCase().contains("dispara")) {
+                        Toast.makeText(MainActivity.this, "Desconectado de Disparatimer via WiFi", Toast.LENGTH_SHORT).show();
+                        binding.wifi.setBackgroundColor(Color.TRANSPARENT);
+                        ssid=null;
+                    }
+                });
+            }
+        };
+
+        connectivityManager.registerNetworkCallback(wifiRequest, wifiCallback);
+
+        //iniciarLecturaWifi();
+        //if (ssid!= null && ssid.toLowerCase().contains("dispara")) binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
 
 
         binding.st1Par.setOnLongClickListener(v -> parTimer(1));
@@ -183,7 +223,6 @@ public class MainActivity extends AppCompatActivity {
         binding.st7Par.setOnLongClickListener(v -> parTimer(7));
         binding.st8Par.setOnLongClickListener(v -> parTimer(8));
         binding.st9Par.setOnLongClickListener(v -> parTimer(9));
-        binding.st10Par.setOnLongClickListener(v -> parTimer(10));
 
         binding.st1Ac.setOnLongClickListener(v -> acTimer(1));
         binding.st2Ac.setOnLongClickListener(v -> acTimer(2));
@@ -194,7 +233,6 @@ public class MainActivity extends AppCompatActivity {
         binding.st7Ac.setOnLongClickListener(v -> acTimer(7));
         binding.st8Ac.setOnLongClickListener(v -> acTimer(8));
         binding.st9Ac.setOnLongClickListener(v -> acTimer(9));
-        binding.st10Ac.setOnLongClickListener(v -> acTimer(10));
 
         //Tex size and layout rescaling
         DisplayMetrics metrics = getResources().getDisplayMetrics();
@@ -203,6 +241,7 @@ public class MainActivity extends AppCompatActivity {
         binding.time.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (150.0 * factor));
         binding.mode.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (20.0 * factor));
         binding.nmode.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (16.0 * factor));
+        binding.reconnect.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (12.0 * factor));
         binding.strips.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (20.0 * factor));
         binding.numstrips.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (20.0 * factor));
         binding.stops.setTextSize(TypedValue.COMPLEX_UNIT_DIP, (float) (20.0 * factor));
@@ -236,6 +275,25 @@ public class MainActivity extends AppCompatActivity {
         params2.topMargin = (int) (params2.topMargin * factor);
 
         params = binding.nmode.getLayoutParams();
+        params.height = (int) (params.height * factor);
+        params.width = (int) (params.width * factor);
+        params2 = (ViewGroup.MarginLayoutParams) binding.nmode.getLayoutParams();
+        params2.topMargin = (int) (params2.topMargin * factor);
+
+
+        params = binding.reconnect.getLayoutParams();
+        params.height = (int) (params.height * factor);
+        params.width = (int) (params.width * factor);
+        params2 = (ViewGroup.MarginLayoutParams) binding.nmode.getLayoutParams();
+        params2.topMargin = (int) (params2.topMargin * factor);
+
+        params = binding.bt.getLayoutParams();
+        params.height = (int) (params.height * factor);
+        params.width = (int) (params.width * factor);
+        params2 = (ViewGroup.MarginLayoutParams) binding.nmode.getLayoutParams();
+        params2.topMargin = (int) (params2.topMargin * factor);
+
+        params = binding.wifi.getLayoutParams();
         params.height = (int) (params.height * factor);
         params.width = (int) (params.width * factor);
         params2 = (ViewGroup.MarginLayoutParams) binding.nmode.getLayoutParams();
@@ -309,7 +367,7 @@ public class MainActivity extends AppCompatActivity {
 
         TableLayout tblLayout = binding.tableStrips;
 
-        for (int i = 0; i < 11; i++) {
+        for (int i = 0; i < 10; i++) {
             TableRow row = (TableRow) tblLayout.getChildAt(i);
             params = row.getChildAt(0).getLayoutParams();
             params.height = (int) (params.height * factor);
@@ -350,8 +408,6 @@ public class MainActivity extends AppCompatActivity {
                 }
             }
         });
-
-           // boolean conect = connected(context);
 
         binding.main.setOnTouchListener((v, m) -> {
                     handleTouch(m);
@@ -660,7 +716,7 @@ public class MainActivity extends AppCompatActivity {
 
                 j=j+1;
             }
-            for (int i = j; i < 11; i++) {
+            for (int i = j; i < 10; i++) {
                 TableRow row = (TableRow) tblLayout.getChildAt(i);
                 TextView strip0 = (TextView) row.getChildAt(0);
                 TextView strip1 = (TextView) row.getChildAt(1);
@@ -685,7 +741,7 @@ public class MainActivity extends AppCompatActivity {
                 strip1.setTextColor(Color.parseColor("#80FF0000"));
                 strip2.setTextColor(Color.parseColor("#80FF0000"));
             }
-            for (int i = numstrips + 1; i < 11; i++) {
+            for (int i = numstrips + 1; i < 10; i++) {
                 TableRow row = (TableRow) tblLayout.getChildAt(i);
                 TextView strip1 = (TextView) row.getChildAt(1);
                 TextView strip2 = (TextView) row.getChildAt(2);
@@ -816,7 +872,7 @@ public class MainActivity extends AppCompatActivity {
                 strip2.setTextColor(Color.parseColor("#80FF0000"));
             }
 
-            for (int k = numstrips + 1; k < 11; k++) {
+            for (int k = numstrips + 1; k < 10; k++) {
                 row = (TableRow) tblLayout.getChildAt(k);
                 strip0 = (TextView) row.getChildAt(0);
                 strip1 = (TextView) row.getChildAt(1);
@@ -892,7 +948,7 @@ public class MainActivity extends AppCompatActivity {
         TableLayout tblLayout = binding.tableStrips;
 
         if (binding.nmode.getText().toString().equals(getResources().getString(R.string.timer))) {
-            for (int i = 1; i < 11; i++) {
+            for (int i = 1; i < 10; i++) {
                 TableRow row = (TableRow) tblLayout.getChildAt(i);
                 TextView strip1 = (TextView) row.getChildAt(1);
                 TextView strip2 = (TextView) row.getChildAt(2);
@@ -1009,7 +1065,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (binding.nmode.getText().toString().equals(getResources().getString(R.string.timer))) {
 
-            for (int i = 0; i < 10; i++) {
+            for (int i = 0; i < 9; i++) {
                 TableRow row = (TableRow) tblLayout.getChildAt(i + 1);
                 TextView strip1 = (TextView) row.getChildAt(1);
                 TextView strip2 = (TextView) row.getChildAt(2);
@@ -1070,7 +1126,7 @@ public class MainActivity extends AppCompatActivity {
             binding.baseTime.setVisibility(View.VISIBLE);
             binding.baseTime.setEnabled(true);
 
-            for (int i = 1; i < 11; i++) {
+            for (int i = 1; i < 10; i++) {
                 TableRow row = (TableRow) tblLayout.getChildAt(i);
                 TextView strip0 = (TextView) row.getChildAt(0);
                 TextView strip1 = (TextView) row.getChildAt(1);
@@ -1209,23 +1265,39 @@ public class MainActivity extends AppCompatActivity {
             sinconexion.show();
             resp = false;
         }
-        else if (ssid == null && btname.toLowerCase().contains("dispara")) resp = true;
+        else if (ssid == null && btname.toLowerCase().contains("dispara")) {
+            resp = true;
+            binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
+        }
 
         else if (!ssid.toLowerCase().contains("dispara") && btname==null){
             sinconexion.show();
             resp = false;
         }
-        else if (ssid.toLowerCase().contains("dispara") && btname==null) resp = true;
+        else if (ssid.toLowerCase().contains("dispara") && btname==null) {
+            resp = true;
+            binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
+        }
 
         else if (!ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")){
             sinconexion.show();
             resp = false;
         }
-        else if (!ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) resp = true;
+        else if (!ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) {
+            resp = true;
+            binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
+        }
 
-        else if (ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")) resp = true;
+        else if (ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")){
+            resp = true;
+            binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
+        }
 
-        else if (ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) resp = true;
+        else if (ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")){
+            resp = true;
+            binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
+            binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
+        }
 
         return resp;
     }
@@ -1281,11 +1353,16 @@ public class MainActivity extends AppCompatActivity {
         if (bleManager != null) {
             bleManager.close();
         }
+        if (connectivityManager != null && wifiCallback != null) {
+            connectivityManager.unregisterNetworkCallback(wifiCallback);
+        }
     }
     @Override
     protected void onResume() {
         super.onResume();
-        verificarPermisos();
+        if(ssid == null) verificarPermisos();
+        else if (!ssid.toLowerCase().contains("dispara")) verificarPermisos();
+        bleManager.startAutoConnect();
     }
 
     @Override
@@ -1300,7 +1377,7 @@ public class MainActivity extends AppCompatActivity {
     private void verificarPermisos() {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION)
                 == PackageManager.PERMISSION_GRANTED) {
-            iniciarLecturaWifi();
+             iniciarLecturaWifi();
         } else {
             requestPermissionLauncher.launch(new String[]{
                     Manifest.permission.ACCESS_FINE_LOCATION,
@@ -1316,7 +1393,7 @@ public class MainActivity extends AppCompatActivity {
 
         if (!gpsActivo) {
             Toast.makeText(this, "Enciende el GPS / Ubicación del teléfono", Toast.LENGTH_LONG).show();
-            return;
+            ssid=null;
         }
 
         // Android 12 (API 31) o superior: usar NetworkCallback con FLAG_INCLUDE_LOCATION_INFO
@@ -1337,7 +1414,7 @@ public class MainActivity extends AppCompatActivity {
                         //sinconexion.setMessage(ssid);
                         //sinconexion.setNeutralButton(R.string.noconnect_bu, (dialog, id) -> {});
                         //runOnUiThread(() -> sinconexion.show());
-                    }
+                    }else ssid=null;
                 }
             };
             connectivityManager.registerNetworkCallback(request, networkCallback);
@@ -1347,7 +1424,11 @@ public class MainActivity extends AppCompatActivity {
             if (wifiManager != null) {
                 ssid = limpiarSsid(wifiManager.getConnectionInfo().getSSID());
                 //Toast.makeText(this, "Conectado a: " + ssid, Toast.LENGTH_LONG).show();
-            }
+            }else ssid=null;
+        }
+        if(ssid != null && ssid.toLowerCase().contains("dispara") ) {
+            binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
+            Toast.makeText(this, "Conectado a DisparaTimer via WiFi", Toast.LENGTH_LONG).show();
         }
     }
 
@@ -1357,5 +1438,17 @@ public class MainActivity extends AppCompatActivity {
             return ssid.substring(1, ssid.length() - 1);
         }
         return ssid;
+    }
+
+    public void recon(View view){
+        toneGen1.startTone(ToneGenerator.TONE_CDMA_DIAL_TONE_LITE, 50);
+        iniciarLecturaWifi();
+        bleManager.startAutoConnect();
+    }
+
+    public void update(View view){
+        toneGen1.startTone(ToneGenerator.TONE_CDMA_DIAL_TONE_LITE, 50);
+        iniciarLecturaWifi();
+        bleManager.startAutoConnect();
     }
 }

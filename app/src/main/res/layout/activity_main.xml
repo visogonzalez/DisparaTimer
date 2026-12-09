@@ -46,9 +46,9 @@
             android:layout_width="0dp"
             android:layout_height="101dp"
             android:backgroundTint="#33FF0000"
+            android:textColor="@color/black"
             android:onClick="focus"
             android:text="@string/foc"
-            android:textColor="@color/black"
             android:textColorLink="#FF0000"
             android:textSize="16dp"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -63,10 +63,10 @@
             android:layout_width="0dp"
             android:layout_height="101dp"
             android:backgroundTint="#33FF0000"
+            android:longClickable="true"
             android:onClick="reset"
             android:text="@string/reset"
             android:textColor="#80FF0000"
-            android:longClickable="true"
             android:textColorLink="#FF0000"
             android:textSize="16dp"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -505,49 +505,6 @@
                     android:textSize="34dp" />
             </TableRow>
 
-            <TableRow
-                android:id="@+id/st10"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:onClick="stripselect"
-                android:tag="10">
-
-                <TextView
-                    android:id="@+id/st100"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
-                    android:gravity="center"
-                    android:text="10"
-                    android:textColor="#80FF0000"
-                    android:textSize="28dp" />
-
-                <TextView
-                    android:id="@+id/st10Par"
-                    android:layout_width="89dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape"
-                    android:fontFamily="@font/g7_segment_7a"
-                    android:gravity="center"
-                    android:longClickable="true"
-                    android:onClick="stripselect"
-                    android:tag="10"
-                    android:textColor="#80FF0000"
-                    android:textSize="34dp" />
-
-                <TextView
-                    android:id="@+id/st10Ac"
-                    android:layout_width="89dp"
-                    android:layout_height="40dp"
-                    android:background="@drawable/shape"
-                    android:fontFamily="@font/g7_segment_7a"
-                    android:gravity="center"
-                    android:longClickable="true"
-                    android:onClick="stripselectA"
-                    android:tag="10"
-                    android:textColor="#80FF0000"
-                    android:textSize="34dp" />
-            </TableRow>
-
 
         </TableLayout>
 
@@ -692,7 +649,7 @@
             android:textColor="#80FF0000"
             android:textSize="16dp"
             app:layout_constraintEnd_toStartOf="@+id/mode"
-            app:layout_constraintTop_toBottomOf="@+id/time"/>
+            app:layout_constraintTop_toBottomOf="@+id/time" />
 
         <TextView
             android:id="@+id/mode"
@@ -748,6 +705,42 @@
             android:textSize="20dp"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintTop_toBottomOf="@+id/ndelay" />
+
+        <ImageView
+            android:id="@+id/wifi"
+            android:layout_width="24dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="24dp"
+            android:layout_marginBottom="3dp"
+            app:layout_constraintBottom_toTopOf="@+id/bt"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/tableStrips"
+            app:srcCompat="@drawable/wifi" />
+
+        <ImageView
+            android:id="@+id/bt"
+            android:layout_width="24dp"
+            android:layout_height="18dp"
+            android:layout_marginStart="16dp"
+            android:layout_marginTop="3dp"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@+id/wifi"
+            app:srcCompat="@drawable/bluetooth" />
+
+        <Button
+            android:id="@+id/reconnect"
+            android:layout_width="100dp"
+            android:layout_height="43dp"
+            android:layout_marginStart="8dp"
+            android:layout_marginTop="24dp"
+            android:backgroundTint="#33FF0000"
+            android:onClick="recon"
+            android:text="@string/reconnect"
+            android:textColor="@color/design_default_color_error"
+            android:textSize="13dp"
+            app:layout_constraintStart_toEndOf="@+id/wifi"
+            app:layout_constraintTop_toBottomOf="@+id/tableStrips" />
 
     </androidx.constraintlayout.widget.ConstraintLayout>
 </layout>
