@@ -37,7 +37,6 @@ import java.net.DatagramPacket;
 import java.net.DatagramSocket;
 import java.net.InetAddress;
 import java.io.IOException;
-import java.nio.channels.DatagramChannel;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -91,6 +90,7 @@ public class MainActivity extends AppCompatActivity {
     private ConnectivityManager connectivityManager;
     private ConnectivityManager.NetworkCallback wifiCallback;
     private ConnectivityManager.NetworkCallback networkCallback;
+    private volatile Network wifiNetwork;
 
     // Pedimos ambos permisos de ubicación para asegurar "Ubicación precisa" en Android 12+
     private final ActivityResultLauncher<String[]> requestPermissionLauncher =
@@ -191,6 +191,7 @@ public class MainActivity extends AppCompatActivity {
         wifiCallback = new ConnectivityManager.NetworkCallback() {
             @Override
             public void onAvailable(@NonNull Network network) {
+                wifiNetwork = network;
                 runOnUiThread(() ->
                         iniciarLecturaWifi()
                 );
@@ -198,8 +199,11 @@ public class MainActivity extends AppCompatActivity {
 
             @Override
             public void onLost(@NonNull Network network) {
+                if (network.equals(wifiNetwork)) {
+                    wifiNetwork = null;
+                }
                 runOnUiThread(() -> {
-                    if(ssid.toLowerCase().contains("dispara")) {
+                    if (ssid != null && ssid.substring(0,3).equals("DT-")) {
                         Toast.makeText(MainActivity.this, "Desconectado de Disparatimer via WiFi", Toast.LENGTH_SHORT).show();
                         binding.wifi.setBackgroundColor(Color.TRANSPARENT);
                         ssid=null;
@@ -641,16 +645,17 @@ public class MainActivity extends AppCompatActivity {
     }
 
     InetAddress IP() {
-        ConnectivityManager connectivityManager = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
-        Network activeNetwork = connectivityManager.getActiveNetwork();
+        ConnectivityManager cm = (ConnectivityManager) getApplicationContext().getSystemService(Context.CONNECTIVITY_SERVICE);
+        if (cm == null) return null;
+        Network network = (wifiNetwork != null) ? wifiNetwork : cm.getActiveNetwork();
 
-        if (activeNetwork != null) {
-            LinkProperties linkProperties = connectivityManager.getLinkProperties(activeNetwork);
+        if (network != null) {
+            LinkProperties linkProperties = cm.getLinkProperties(network);
             if (linkProperties != null) {
                 // Iterate through the routes to find the default one.
                 // The gateway of the default route is what we're looking for.
                 for (RouteInfo route : linkProperties.getRoutes()) {
-                    if (route.isDefaultRoute()) {
+                    if (route.isDefaultRoute() && route.getGateway() != null) {
                         return route.getGateway();
                     }
                 }
@@ -661,20 +666,37 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void paquete() {
-        int port = 5005;
-        byte[] msg = "a".getBytes();
-        try {
-            DatagramChannel channel = DatagramChannel.open();
-            DatagramSocket socket = channel.socket();
+        if (ssid != null && ssid.substring(0,3).equals("DT-")) {
+            if (Build.VERSION.SDK_INT >= 37 &&
+                    ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
+                            != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(
+                        this,
+                        new String[]{Manifest.permission.ACCESS_LOCAL_NETWORK},
+                        PERMISSION_REQUEST_CODE
+                );
+                Toast.makeText(this, "Se requiere permiso de red local para conectar por WiFi", Toast.LENGTH_LONG).show();
+                return;
+            }
+            int port = 5005;
+            byte[] msg = "a".getBytes();
             InetAddress addr = IP();
-            DatagramPacket packet = new DatagramPacket(msg, msg.length, addr, port);
-            if (ssid != null && ssid.toLowerCase().contains("dispara"))  socket.send(packet);
-            else bleManager.sendMessage("b");
-            socket.close();
-        } catch (IOException e) {
-            throw new RuntimeException(e);
+            if (addr == null) {
+                Toast.makeText(this, "No se pudo obtener la IP de DisparaTimer", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            try (DatagramSocket socket = new DatagramSocket()) {
+                if (wifiNetwork != null) {
+                    wifiNetwork.bindSocket(socket);
+                }
+                DatagramPacket packet = new DatagramPacket(msg, msg.length, addr, port);
+                socket.send(packet);
+            } catch (IOException e) {
+                throw new RuntimeException(e);
+            }
+        } else {
+            bleManager.sendMessage("b");
         }
-
     }
 
     public double[] stripcount(double ex, int k, int kk) {
@@ -1261,39 +1283,39 @@ public class MainActivity extends AppCompatActivity {
             sinconexion.show();
             resp = false;
         }
-        else if (ssid == null && !btname.toLowerCase().contains("dispara")){
+        else if (ssid == null && !btname.substring(0,3).equals("DT-")){
             sinconexion.show();
             resp = false;
         }
-        else if (ssid == null && btname.toLowerCase().contains("dispara")) {
+        else if (ssid == null && btname.substring(0,3).equals("DT-")) {
             resp = true;
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (!ssid.toLowerCase().contains("dispara") && btname==null){
+        else if (!ssid.substring(0,3).equals("DT-") && btname==null){
             sinconexion.show();
             resp = false;
         }
-        else if (ssid.toLowerCase().contains("dispara") && btname==null) {
+        else if (ssid.substring(0,3).equals("DT-") && btname==null) {
             resp = true;
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (!ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")){
+        else if (!ssid.substring(0,3).equals("DT-") && !btname.substring(0,3).equals("DT-")){
             sinconexion.show();
             resp = false;
         }
-        else if (!ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")) {
+        else if (!ssid.substring(0,3).equals("DT-") && btname.substring(0,3).equals("DT-")) {
             resp = true;
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (ssid.toLowerCase().contains("dispara") && !btname.toLowerCase().contains("dispara")){
+        else if (ssid.substring(0,3).equals("DT-") && !btname.substring(0,3).equals("DT-")){
             resp = true;
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (ssid.toLowerCase().contains("dispara") && btname.toLowerCase().contains("dispara")){
+        else if (ssid.substring(0,3).equals("DT-") && btname.substring(0,3).equals("DT-")){
             resp = true;
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
@@ -1316,6 +1338,11 @@ public class MainActivity extends AppCompatActivity {
             // Android 11 o inferior
             if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
                 permissionsNeeded.add(Manifest.permission.ACCESS_FINE_LOCATION);
+            }
+        }
+        if (Build.VERSION.SDK_INT >= 37) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK) != PackageManager.PERMISSION_GRANTED) {
+                permissionsNeeded.add(Manifest.permission.ACCESS_LOCAL_NETWORK);
             }
         }
 
@@ -1341,7 +1368,7 @@ public class MainActivity extends AppCompatActivity {
             if (allGranted) {
                 bleManager.startAutoConnect();
             } else {
-                Toast.makeText(this, "Se requieren permisos Bluetooth para conectar", Toast.LENGTH_LONG).show();
+                Toast.makeText(this, "Se requieren permisos Bluetooth y de red local para conectar", Toast.LENGTH_LONG).show();
             }
         }
     }
@@ -1361,7 +1388,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if(ssid == null) verificarPermisos();
-        else if (!ssid.toLowerCase().contains("dispara")) verificarPermisos();
+        else if (!ssid.substring(0,3).equals("DT-")) verificarPermisos();
         bleManager.startAutoConnect();
     }
 
@@ -1398,6 +1425,13 @@ public class MainActivity extends AppCompatActivity {
 
         // Android 12 (API 31) o superior: usar NetworkCallback con FLAG_INCLUDE_LOCATION_INFO
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            if (networkCallback != null) {
+                try {
+                    connectivityManager.unregisterNetworkCallback(networkCallback);
+                } catch (IllegalArgumentException ignored) {
+                }
+                networkCallback = null;
+            }
             NetworkRequest request = new NetworkRequest.Builder()
                     .addTransportType(NetworkCapabilities.TRANSPORT_WIFI)
                     .build();
@@ -1406,6 +1440,7 @@ public class MainActivity extends AppCompatActivity {
                     ConnectivityManager.NetworkCallback.FLAG_INCLUDE_LOCATION_INFO) {
                 @Override
                 public void onCapabilitiesChanged(@NonNull Network network, @NonNull NetworkCapabilities caps) {
+                    wifiNetwork = network;
                     if (caps.getTransportInfo() instanceof WifiInfo) {
                         WifiInfo wifiInfo = (WifiInfo) caps.getTransportInfo();
                         ssid = limpiarSsid(wifiInfo.getSSID());
@@ -1426,7 +1461,7 @@ public class MainActivity extends AppCompatActivity {
                 //Toast.makeText(this, "Conectado a: " + ssid, Toast.LENGTH_LONG).show();
             }else ssid=null;
         }
-        if(ssid != null && ssid.toLowerCase().contains("dispara") ) {
+        if(ssid != null && ssid.substring(0,3).equals("DT-") ) {
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
             Toast.makeText(this, "Conectado a DisparaTimer via WiFi", Toast.LENGTH_LONG).show();
         }
