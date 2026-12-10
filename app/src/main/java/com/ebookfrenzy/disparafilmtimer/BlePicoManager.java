@@ -10,23 +10,25 @@ import android.bluetooth.BluetoothManager;
 import android.bluetooth.BluetoothProfile;
 import android.bluetooth.le.BluetoothLeScanner;
 import android.bluetooth.le.ScanCallback;
-import android.bluetooth.le.ScanFilter;
 import android.bluetooth.le.ScanResult;
-import android.bluetooth.le.ScanSettings;
 import android.content.Context;
 import android.util.Log;
 
 import java.nio.charset.StandardCharsets;
-import java.util.Collections;
 import java.util.UUID;
 
 public class BlePicoManager {
     private static final String TAG = "BlePicoManager";
-    private static final String TARGET_DEVICE_NAME = "DT-DISPARATIMER"; // Nombre de tu Pico 2 W
+    //private static final String TARGET_DEVICE_NAME = "DT-DISPARATIMER"; // Nombre de tu Pico 2 W
+
+    private static final String prefijoNombre = "DT-";
 
     // UUIDs Nordic UART (NUS)
     private static final UUID UART_SERVICE_UUID = UUID.fromString("6E400001-B5A3-F393-E0A9-E50E24DCCA9E");
     private static final UUID UART_RX_CHAR_UUID = UUID.fromString("6E400002-B5A3-F393-E0A9-E50E24DCCA9E");
+
+    private String targetPrefix;
+    private boolean isScanning = false;
 
     // Interfaz para avisar a la Activity cuando esté listo
     public interface BleCallback {
@@ -50,17 +52,11 @@ public class BlePicoManager {
 
     @SuppressLint("MissingPermission")
     public void startAutoConnect() {
-        if (bleScanner == null) return;
-
-        ScanFilter filter = new ScanFilter.Builder()
-                .setDeviceName(TARGET_DEVICE_NAME)
-                .build();
-
-        ScanSettings settings = new ScanSettings.Builder()
-                .setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY)
-                .build();
-
-        bleScanner.startScan(Collections.singletonList(filter), settings, scanCallback);
+        if (bleScanner == null || isScanning) return;
+        this.targetPrefix = prefijoNombre;
+        isScanning = true;
+        Log.d(TAG, "Escaneando dispositivos que empiecen por: " + prefijoNombre);
+        bleScanner.startScan(scanCallback);
     }
 
     private final ScanCallback scanCallback = new ScanCallback() {
@@ -68,12 +64,31 @@ public class BlePicoManager {
         @Override
         public void onScanResult(int callbackType, ScanResult result) {
             BluetoothDevice device = result.getDevice();
-            if (device != null && TARGET_DEVICE_NAME.equals(device.getName())) {
-                bleScanner.stopScan(this);
-                bluetoothGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+            String deviceName = device.getName();
+
+            // Comprobar si el nombre empieza por la cadena deseada
+            if (deviceName != null && deviceName.startsWith(targetPrefix)) {
+                Log.d(TAG, "Dispositivo encontrado: " + deviceName + " [" + device.getAddress() + "]");
+                detenerEscaneo();
+                conectarDispositivo(device);
             }
         }
     };
+
+    @SuppressLint("MissingPermission")
+    private void detenerEscaneo() {
+        if (bleScanner != null && isScanning) {
+            isScanning = false;
+            bleScanner.stopScan(scanCallback);
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private void conectarDispositivo(BluetoothDevice device) {
+        Log.d(TAG, "Conectando a " + device.getName() + "...");
+        // TRANSPORT_LE es vital para evitar errores de conexión en Android modernos
+        bluetoothGatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE);
+    }
 
     private final BluetoothGattCallback gattCallback = new BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
