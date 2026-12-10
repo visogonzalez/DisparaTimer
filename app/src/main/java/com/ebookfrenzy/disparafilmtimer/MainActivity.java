@@ -203,7 +203,7 @@ public class MainActivity extends AppCompatActivity {
                     wifiNetwork = null;
                 }
                 runOnUiThread(() -> {
-                    if (ssid != null && ssid.substring(0,3).equals("DT-")) {
+                    if (ssid != null && (ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA"))) {
                         Toast.makeText(MainActivity.this, "Desconectado de Disparatimer via WiFi", Toast.LENGTH_SHORT).show();
                         binding.wifi.setBackgroundColor(Color.TRANSPARENT);
                         ssid=null;
@@ -666,7 +666,7 @@ public class MainActivity extends AppCompatActivity {
     }
 
     void paquete() {
-        if (ssid != null && ssid.substring(0,3).equals("DT-")) {
+        if (ssid != null && (ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA"))) {
             if (Build.VERSION.SDK_INT >= 37 &&
                     ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_LOCAL_NETWORK)
                             != PackageManager.PERMISSION_GRANTED) {
@@ -1292,30 +1292,30 @@ public class MainActivity extends AppCompatActivity {
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (!ssid.substring(0,3).equals("DT-") && btname==null){
+        else if (!ssid.substring(0,3).equals("DT-") && !ssid.equals("DISPARA") && btname==null){
             sinconexion.show();
             resp = false;
         }
-        else if (ssid.substring(0,3).equals("DT-") && btname==null) {
+        else if ((ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA")) && btname==null) {
             resp = true;
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (!ssid.substring(0,3).equals("DT-") && !btname.substring(0,3).equals("DT-")){
+        else if (!ssid.substring(0,3).equals("DT-") && !ssid.equals("DISPARA") && !btname.substring(0,3).equals("DT-")){
             sinconexion.show();
             resp = false;
         }
-        else if (!ssid.substring(0,3).equals("DT-") && btname.substring(0,3).equals("DT-")) {
+        else if (!ssid.substring(0,3).equals("DT-") && !ssid.equals("DISPARA") && btname.substring(0,3).equals("DT-")) {
             resp = true;
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (ssid.substring(0,3).equals("DT-") && !btname.substring(0,3).equals("DT-")){
+        else if ((ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA"))  && !btname.substring(0,3).equals("DT-")){
             resp = true;
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
         }
 
-        else if (ssid.substring(0,3).equals("DT-") && btname.substring(0,3).equals("DT-")){
+        else if ((ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA"))  && btname.substring(0,3).equals("DT-")){
             resp = true;
             binding.bt.setBackgroundColor(Color.parseColor("#80FF0000"));
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
@@ -1388,7 +1388,7 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if(ssid == null) verificarPermisos();
-        else if (!ssid.substring(0,3).equals("DT-")) verificarPermisos();
+        else if (!ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA")) verificarPermisos();
         bleManager.startAutoConnect();
     }
 
@@ -1461,7 +1461,7 @@ public class MainActivity extends AppCompatActivity {
                 //Toast.makeText(this, "Conectado a: " + ssid, Toast.LENGTH_LONG).show();
             }else ssid=null;
         }
-        if(ssid != null && ssid.substring(0,3).equals("DT-") ) {
+        if(ssid != null && (ssid.substring(0,3).equals("DT-") || ssid.equals("DISPARA"))) {
             binding.wifi.setBackgroundColor(Color.parseColor("#80FF0000"));
             Toast.makeText(this, "Conectado a DisparaTimer via WiFi", Toast.LENGTH_LONG).show();
         }
